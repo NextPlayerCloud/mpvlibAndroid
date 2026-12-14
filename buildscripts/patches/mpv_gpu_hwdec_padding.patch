@@ -1,0 +1,27 @@
+diff --git a/video/out/gpu/video.c b/video/out/gpu/video.c
+index 5c0b0fd..3bd278d 100644
+--- a/video/out/gpu/video.c
++++ b/video/out/gpu/video.c
+@@ -4079,10 +4079,20 @@ static bool pass_upload_image(struct gl_video *p, struct mp_image *mpi, uint64_t
+         if (ok) {
+             if (p->hwdec_deferred && !p->plane_count)
+                 init_video_format(p);
++            // Mappers can return textures larger than the image, e.g. the
++            // AHardwareBuffer of a 1080p MediaCodec frame has 1088 rows. Only
++            // the logical plane size is image data: using the texture size
++            // would treat the padding as part of the picture, which moves it
++            // into view on rotated/flipped video and lets scalers filter it
++            // into the edge pixels. Deferred mappers map their crop instead.
++            struct mp_image layout = {0};
++            mp_image_set_params(&layout, &p->image_params);
+             struct ra_tex **tex = p->hwdec_mapper->tex;
+             for (int n = 0; n < p->plane_count; n++) {
+-                int w = p->hwdec_deferred ? p->image_params.w : tex[n]->params.w;
+-                int h = p->hwdec_deferred ? p->image_params.h : tex[n]->params.h;
++                int w = p->hwdec_deferred ? p->image_params.w
++                                          : mp_image_plane_w(&layout, n);
++                int h = p->hwdec_deferred ? p->image_params.h
++                                          : mp_image_plane_h(&layout, n);
+                 vimg->planes[n] = (struct texplane){
+                     .w = w,
+                     .h = h,

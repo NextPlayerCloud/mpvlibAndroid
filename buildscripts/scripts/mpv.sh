@@ -64,8 +64,32 @@ if ! grep -q "RA_HWDEC_MAP_RETRY" video/out/gpu/video.c; then
 	fi
 fi
 
+if ! git apply --reverse --check ../../patches/mpv_android_pause_passthrough.patch 2>/dev/null; then
+	git apply ../../patches/mpv_android_pause_passthrough.patch
+fi
+
 if ! git apply --reverse --check ../../patches/mpv_aimagereader_gl_fence_check.patch 2>/dev/null; then
 	git apply ../../patches/mpv_aimagereader_gl_fence_check.patch
+fi
+
+if ! git apply --reverse --check ../../patches/mpv_android_aimagereader_black_flash.patch 2>/dev/null; then
+	git apply ../../patches/mpv_android_aimagereader_black_flash.patch
+fi
+
+if ! git apply --reverse --check ../../patches/mpv_sub_back_radius.patch 2>/dev/null; then
+	git apply ../../patches/mpv_sub_back_radius.patch
+fi
+
+if ! git apply --reverse --check ../../patches/mpv_gpu_hwdec_padding.patch 2>/dev/null; then
+	git apply ../../patches/mpv_gpu_hwdec_padding.patch
+fi
+
+if ! git apply --reverse --check ../../patches/mpv_android_timer_fallback.patch 2>/dev/null; then
+	git apply ../../patches/mpv_android_timer_fallback.patch
+fi
+
+if ! git apply --reverse --check ../../patches/mpv_hrseek_framedrop_margin.patch 2>/dev/null; then
+	git apply ../../patches/mpv_hrseek_framedrop_margin.patch
 fi
 
 unset CC CXX # meson wants these unset

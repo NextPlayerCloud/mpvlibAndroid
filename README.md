@@ -19,6 +19,8 @@ This library brings the full power of mpv to Android — play any video, generat
 - 15+ network protocols: http, https, rtmp, rtmps, rtp, rtsp, mms, tcp, udp, and more
 - Android Surface rendering with hardware acceleration
 - SOFA HRTF spatial audio through FFmpeg's libmysofa-powered `sofalizer` filter
+- Skip silence like ExoPlayer's, with the `skipsilence` audio filter (`--af=skipsilence`)
+- Crossfades between playlist entries (`--audio-crossfade=<seconds>`), also into files a client loads itself (`--audio-crossfade-next`)
 
 ### 🖼️ Thumbnail Generation
 - Two engines: mpv-based and direct FFmpeg
@@ -38,13 +40,19 @@ This library brings the full power of mpv to Android — play any video, generat
 ### 🎨 Video Output
 - Vulkan rendering via libplacebo + shaderc
 - GPU shader cache support
+- Hardware-decoded video in `--vo=gpu` without the decoder's padding (no garbage strip at the bottom edge)
 - Subtitle rendering with libass + HarfBuzz + FriBidi, with fontconfig fallback to the Android system fonts
+- FongMi subtitle font-file selection and em-based sizing for converted subtitles
+- Rounded subtitle background boxes (`--sub-back-radius` with `--sub-border-style=background-box`)
+- Decomposed (NFD) Korean subtitles drawn as whole Hangul syllables, not separate jamo
 - AV1 decoding via dav1d
 
 ### ⚡ Modern Android API
 - Kotlin-friendly with StateFlow / Flow support
 - Observe any mpv property reactively
 - Typed property delegates (Int, Long, Float, Double, Boolean, String, Node)
+- Timestamped decoded audio PCM capture (`supportsAudioPcm`, `setAudioPcmCapture`, `readAudioPcm`)
+- Decoded bitmap subtitles as Android bitmaps (`getBitmapSubtitleFrame`)
 
 ## Requirements
 
