@@ -33,9 +33,23 @@ jobs:
           source buildscripts/include/depinfo.sh
 
           git clone --depth 1 --branch fongmi https://github.com/FongMi/mpv.git /tmp/mpv-check
-          for p in mpv_video_shaders.patch mpv_android_fdsan_fork.patch mpv_lsfg_layer.patch mpv_android_font_cache.patch mpv_android_video_rect.patch mpv_gpu_hwdec_retry.patch; do
-            git -C /tmp/mpv-check apply --check "$GITHUB_WORKSPACE/buildscripts/patches/$p"
-          done
+          (
+            cd /tmp/mpv-check
+            bash "$GITHUB_WORKSPACE/buildscripts/include/apply-mpv-patches.sh" \
+              "$GITHUB_WORKSPACE/buildscripts/patches/mpv_omniphony_port.patch" \
+              "$GITHUB_WORKSPACE/buildscripts/patches/mpv_video_shaders.patch" \
+              "$GITHUB_WORKSPACE/buildscripts/patches/mpv_lsfg_layer.patch" \
+              "$GITHUB_WORKSPACE/buildscripts/patches/mpv_android_font_cache.patch" \
+              "$GITHUB_WORKSPACE/buildscripts/patches/mpv_gpu_hwdec_retry.patch" \
+              "$GITHUB_WORKSPACE/buildscripts/patches/mpv_android_pause_passthrough.patch" \
+              "$GITHUB_WORKSPACE/buildscripts/patches/mpv_sub_back_radius.patch" \
+              "$GITHUB_WORKSPACE/buildscripts/patches/mpv_gpu_hwdec_padding.patch" \
+              "$GITHUB_WORKSPACE/buildscripts/patches/mpv_precise_scrubbing.patch" \
+              "$GITHUB_WORKSPACE/buildscripts/patches/mpv_audio_skip_silence.patch" \
+              "$GITHUB_WORKSPACE/buildscripts/patches/mpv_audio_crossfade.patch" \
+              "$GITHUB_WORKSPACE/buildscripts/patches/mpv-speed-audio-history-fongmi.patch" \
+              "$GITHUB_WORKSPACE/buildscripts/patches/mpv-speed-queue-trim-fongmi.patch"
+          )
 
           git clone --depth 1 --branch "$v_ci_ffmpeg" https://github.com/FongMi/FFmpeg.git /tmp/ffmpeg-check
           git -C /tmp/ffmpeg-check apply --check "$GITHUB_WORKSPACE/buildscripts/patches/ffmpeg_force_mpegts.patch"
@@ -63,7 +77,6 @@ jobs:
       CCACHE_MAXSIZE: 5G
       CCACHE_COMPRESS: "true"
       CCACHE_NOHASHDIR: "true"
-      CCACHE_DISABLE: "true"
 
       GRADLE_OPTS: >-
         -Xmx4G
@@ -97,6 +110,20 @@ jobs:
         run: |
           buildscripts/include/ci.sh export >> "$GITHUB_ENV"
 
+      - name: Restore FongMi native build
+        id: fongmi-native-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            app/src/main/libs/
+            build/renderer-sdk/
+            buildscripts/build/bdj/*.jar
+            buildscripts/prefix/armv7l/lib/libbluray.a
+            buildscripts/prefix/armv7l/lib/libfreetype.a
+            buildscripts/prefix/arm64/lib/libbluray.a
+            buildscripts/prefix/arm64/lib/libfreetype.a
+          key: fongmi-native-${{ runner.os }}-${{ env.NATIVE_CACHE_IDENTIFIER }}
+
       - name: Restore Android SDK cache
         id: android-sdk-cache
         uses: actions/cache/restore@v6
@@ -116,6 +143,7 @@ jobs:
             native-prefix-${{ runner.os }}-
 
       - name: Restore libplacebo cache
+        if: steps.fongmi-native-cache.outputs.cache-hit != 'true'
         id: libplacebo-cache
         uses: actions/cache/restore@v6
         with:
@@ -123,6 +151,7 @@ jobs:
           key: libplacebo-${{ runner.os }}-${{ env.LIBPLACEBO_CACHE_IDENTIFIER }}
 
       - name: Restore ccache
+        if: steps.fongmi-native-cache.outputs.cache-hit != 'true'
         id: ccache-cache
         uses: actions/cache/restore@v6
         with:
@@ -158,6 +187,7 @@ jobs:
             wget
 
       - name: Install Python build dependencies
+        if: steps.fongmi-native-cache.outputs.cache-hit != 'true'
         run: |
           python3 -m pip install --upgrade pip
           python3 -m pip install --upgrade meson jinja2 jsonschema
@@ -183,18 +213,21 @@ jobs:
           key: native-prefix-${{ runner.os }}-${{ env.CACHE_IDENTIFIER }}
 
       - name: Save libplacebo cache
-        if: steps.libplacebo-cache.outputs.cache-hit != 'true'
+        if: steps.fongmi-native-cache.outputs.cache-hit != 'true' && steps.libplacebo-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: gh-libplacebo-cache/
           key: libplacebo-${{ runner.os }}-${{ env.LIBPLACEBO_CACHE_IDENTIFIER }}
 
       - name: Show ccache stats before build
+        if: steps.fongmi-native-cache.outputs.cache-hit != 'true'
         run: |
           ccache --zero-stats || true
           ccache --show-stats || true
 
       - name: Build AAR for all Android architectures
+        env:
+          FONGMI_NATIVE_CACHE_HIT: ${{ steps.fongmi-native-cache.outputs.cache-hit }}
         run: |
           set -euxo pipefail
 
@@ -203,13 +236,18 @@ jobs:
           cd buildscripts
 
           source include/build_config.sh
-          arches=(armv7l arm64)
-          [ "$ENABLE_X86_ARCH" = "true" ] && arches+=(x86 x86_64)
-          for arch in "${arches[@]}"; do
-            ./buildall.sh --arch "$arch" -n mpv
-          done
+          if [ "$FONGMI_NATIVE_CACHE_HIT" = "true" ]; then
+            # Native libraries came from the cache; package the AAR only.
+            MPV_PACKAGE_ONLY=1 ./buildall.sh -n mpv-android
+          else
+            arches=(armv7l arm64)
+            [ "$ENABLE_X86_ARCH" = "true" ] && arches+=(x86 x86_64)
+            for arch in "${arches[@]}"; do
+              ./buildall.sh --arch "$arch" -n mpv
+            done
 
-          ./buildall.sh -n mpv-android
+            ./buildall.sh -n mpv-android
+          fi
 
       - name: Verify 16KB ELF page alignment
         run: |
@@ -251,16 +289,36 @@ jobs:
           PY
 
       - name: Export renderer SDK
+        if: steps.fongmi-native-cache.outputs.cache-hit != 'true'
         run: buildscripts/export-renderer-sdk.sh
 
       - name: Setup Java 8 for BD-J
+        if: steps.fongmi-native-cache.outputs.cache-hit != 'true'
         uses: actions/setup-java@v6
         with:
           java-version: "8"
           distribution: temurin
 
       - name: Build matching BD-J jars
+        if: steps.fongmi-native-cache.outputs.cache-hit != 'true'
         run: bash buildscripts/build-bdj-jars.sh
+
+      - name: Verify FongMi build outputs
+        run: buildscripts/include/ci.sh verify-outputs
+
+      - name: Save FongMi native build
+        if: steps.fongmi-native-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            app/src/main/libs/
+            build/renderer-sdk/
+            buildscripts/build/bdj/*.jar
+            buildscripts/prefix/armv7l/lib/libbluray.a
+            buildscripts/prefix/armv7l/lib/libfreetype.a
+            buildscripts/prefix/arm64/lib/libbluray.a
+            buildscripts/prefix/arm64/lib/libfreetype.a
+          key: fongmi-native-${{ runner.os }}-${{ env.NATIVE_CACHE_IDENTIFIER }}
 
       - name: Upload BD-J artifacts
         uses: actions/upload-artifact@v7
@@ -282,12 +340,12 @@ jobs:
           if-no-files-found: error
 
       - name: Show ccache stats after build
-        if: always()
+        if: always() && steps.fongmi-native-cache.outputs.cache-hit != 'true'
         run: |
           ccache --show-stats || true
 
       - name: Save ccache
-        if: always() && steps.ccache-cache.outputs.cache-hit != 'true'
+        if: always() && steps.fongmi-native-cache.outputs.cache-hit != 'true' && steps.ccache-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: .ccache/

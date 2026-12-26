@@ -3,6 +3,7 @@
 #include <string.h>
 #include <locale.h>
 #include <atomic>
+#include <future>
 #include <string>
 #include <utility>
 #include <vector>
@@ -134,6 +135,14 @@ jni_func(void, create, jobject appctx) {
         return;
     }
 
+    int cenc_result = register_cenc_key_callback(env, g_mpv);
+    if (cenc_result < 0) {
+        destroy_mpv_context();
+        if (!env->ExceptionCheck())
+            throw_error_code(env, "register CENC key resolver", cenc_result, NULL);
+        return;
+    }
+
     // use terminal log level but request verbose messages
     // this way --msg-level can be used to adjust later
     mpv_request_log_messages(g_mpv, "terminal-default");
@@ -155,17 +164,24 @@ jni_func(void, init) {
     }
 
     g_force_shutdown = false;
-    result = pthread_create(&event_thread_id, NULL, event_thread, NULL);
+    std::promise<bool> attached;
+    auto ready = attached.get_future();
+    result = pthread_create(&event_thread_id, NULL, event_thread, &attached);
     if (result != 0) {
         throw_error_code(env, "pthread_create", result, strerror(result));
         destroy_mpv_context();
         return;
     }
-    g_event_thread_started = true;
     pthread_setname_np(event_thread_id, "event_thread");
     result = pthread_detach(event_thread_id);
     if (result != 0)
         ALOGE("pthread_detach failed (%d: %s)", result, strerror(result));
+    if (!ready.get()) {
+        destroy_mpv_context();
+        throw_java_exception(env, "failed to attach mpv event thread to Java VM");
+        return;
+    }
+    g_event_thread_started = true;
 }
 
 jni_func(jint, destroy) {

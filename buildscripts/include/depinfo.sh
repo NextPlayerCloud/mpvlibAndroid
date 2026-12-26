@@ -34,6 +34,12 @@ v_libarchive=3.8.11
 v_libdvdread=7.0.1
 v_libdvdnav=7.0.0
 v_rubberband=4.0.0
+# Omniphony spatial audio: engine (orender FFI) + harletty decoder bridges.
+# The mpv-side port lives in patches/mpv_omniphony_port.patch (adapted from
+# the mpv-omniphony v0.8.0 orender series to this fork).
+v_omniphony=0.8.0
+v_harletty=0.10.0
+v_opus=1.6.1
 
 
 ## Dependency tree
@@ -68,7 +74,9 @@ dep_libarchive=(libiconv bzip2 xz zstd)
 dep_libdvdread=()
 dep_libdvdnav=(libdvdread)
 dep_rubberband=()
-dep_mpv_base=(ffmpeg libass luajit shaderc lcms2 curl libbluray libiconv uchardet libarchive libdvdnav rubberband mujs)
+dep_opus=()
+dep_orender=(opus)
+dep_mpv_base=(ffmpeg libass luajit shaderc lcms2 curl libbluray libiconv uchardet libarchive libdvdnav rubberband mujs orender)
 dep_mpv=("${dep_mpv_base[@]}" libplacebo)
 dep_mpv_android=(mpv)
 
@@ -76,13 +84,16 @@ dep_mpv_android=(mpv)
 ## for CI workflow
 
 # CI resolves these movable branches to immutable commits before selecting a cache.
+# dav1d and libass are pinned to exact commits (bump deliberately when syncing):
+# tracking their master tips made every upstream micro-commit bust the whole
+# native prefix cache and rebuild every dependency from scratch.
 v_ci_ffmpeg=release-9.1-fongmi
 v_ci_uavs3d=e72f7c34be2f4de725c1ae498e8c4f3559e99b5b
-v_ci_dav1d=master
-v_ci_libass=master
+v_ci_dav1d=39626fd842c9158c36e48bfeac2da1b6c47e8535
+v_ci_libass=e8d515ae1b7021fa2c888daec730b7a90bd6f276
 v_ci_libplacebo=fongmi
 # Bump when this branch's prefix recipe changes without a version change.
 v_ci_prefix=6
 
 # filename used to uniquely identify a build prefix
-ci_tarball="prefix-fongmi-ndk-${v_ndk}-opengl-vulkan-shaderc-luajit-${v_luajit}-mujs-${v_mujs}-unibreak-${v_unibreak}-harfbuzz-${v_harfbuzz}-fribidi-${v_fribidi}-freetype-${v_freetype}-libxml2-${v_libxml2}-libmysofa-${v_libmysofa}-libaribcaption-${v_libaribcaption}-fontconfig-${v_fontconfig}-mbedtls-${v_mbedtls}-curl-${v_curl}-libbluray-${v_libbluray}-libiconv-${v_libiconv}-uchardet-${v_uchardet}-bzip2-${v_bzip2}-xz-${v_xz}-zstd-${v_zstd}-libarchive-${v_libarchive}-libdvdread-${v_libdvdread}-libdvdnav-${v_libdvdnav}-rubberband-${v_rubberband}-ffmpeg-${v_ci_ffmpeg}-prefix-${v_ci_prefix}-lcms2-${v_lcms2}.tgz"
+ci_tarball="prefix-fongmi-ndk-${v_ndk}-opengl-vulkan-shaderc-luajit-${v_luajit}-mujs-${v_mujs}-unibreak-${v_unibreak}-harfbuzz-${v_harfbuzz}-fribidi-${v_fribidi}-freetype-${v_freetype}-libxml2-${v_libxml2}-libmysofa-${v_libmysofa}-libaribcaption-${v_libaribcaption}-fontconfig-${v_fontconfig}-mbedtls-${v_mbedtls}-curl-${v_curl}-libbluray-${v_libbluray}-libiconv-${v_libiconv}-uchardet-${v_uchardet}-bzip2-${v_bzip2}-xz-${v_xz}-zstd-${v_zstd}-libarchive-${v_libarchive}-libdvdread-${v_libdvdread}-libdvdnav-${v_libdvdnav}-rubberband-${v_rubberband}-ffmpeg-${v_ci_ffmpeg}-prefix-${v_ci_prefix}-lcms2-${v_lcms2}-omniphony-${v_omniphony}-harletty-${v_harletty}-opus-${v_opus}.tgz"

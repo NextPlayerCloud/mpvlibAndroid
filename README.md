@@ -19,8 +19,13 @@ This library brings the full power of mpv to Android — play any video, generat
 - 15+ network protocols: http, https, rtmp, rtmps, rtp, rtsp, mms, tcp, udp, and more
 - Android Surface rendering with hardware acceleration
 - SOFA HRTF spatial audio through FFmpeg's libmysofa-powered `sofalizer` filter
+- [Omniphony](https://github.com/mgth/Omniphony) spatial/object audio rendering via the built-in `orender` decoder (`--ad=orender`): TrueHD/E-AC-3/DTS/IAMF object tracks are handed to `liborender` (shipped in the AAR with the harletty Dolby/DTS/IAMF decoder bridges) and rendered to float PCM. Opt-in only — default playback is untouched. Point mpv at the shipped libraries from your app:
+  - `--ad-orender-library=<nativeLibraryDir>/liborender.so`
+  - `--ad-orender-bridge-path=<nativeLibraryDir>/libharletty_dolby_bridge.so:<nativeLibraryDir>/libharletty_dts_bridge.so:<nativeLibraryDir>/libharletty_iamf_bridge.so`
+  - `--ad-orender-config=<filesDir>/orender/config.yaml` (a binaural-headphones default ships as the `orender/config.yaml` asset, with speaker layouts under `orender/layouts/`)
 - Skip silence like ExoPlayer's, with the `skipsilence` audio filter (`--af=skipsilence`)
 - Crossfades between playlist entries (`--audio-crossfade=<seconds>`), also into files a client loads itself (`--audio-crossfade-next`)
+- Extended playlists behind non-standard URLs (`--demuxer-lavf-hls-hint=yes` supplies the HLS MIME type only after an extended M3U header)
 
 ### 🖼️ Thumbnail Generation
 - Two engines: mpv-based and direct FFmpeg
@@ -46,6 +51,7 @@ This library brings the full power of mpv to Android — play any video, generat
 - Rounded subtitle background boxes (`--sub-back-radius` with `--sub-border-style=background-box`)
 - Decomposed (NFD) Korean subtitles drawn as whole Hangul syllables, not separate jamo
 - AV1 decoding via dav1d
+- Dual MediaCodec Dolby Vision Profile 7 FEL reconstruction in Vulkan (`--android-dovi-fel=<no|require|auto>` with `--demuxer-dovi-profile7=preserve|auto|auto-hdr10`, `--vo=gpu-next --gpu-api=vulkan --hwdec=mediacodec`)
 
 ### ⚡ Modern Android API
 - Kotlin-friendly with StateFlow / Flow support
@@ -112,6 +118,10 @@ sudo apt install openjdk-17-jdk ninja-build cmake autoconf automake \
 ```
 
 Output: `app/build/outputs/aar/app-release.aar`
+
+GitHub Actions reuses FongMi AAR and support-package outputs only when the
+source, version, native dependency revisions, and runner image match. Otherwise,
+it rebuilds using the available dependency caches.
 
 ## Supported ABIs
 

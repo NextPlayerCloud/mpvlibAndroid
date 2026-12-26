@@ -38,59 +38,27 @@ else
 	exit 255
 fi
 
-if ! git apply --reverse --check ../../patches/mpv_video_shaders.patch 2>/dev/null; then
-	git apply ../../patches/mpv_video_shaders.patch
-fi
-
-if ! git apply --reverse --check ../../patches/mpv_android_fdsan_fork.patch 2>/dev/null; then
-	git apply ../../patches/mpv_android_fdsan_fork.patch
-fi
-
-if ! git apply --reverse --check ../../patches/mpv_lsfg_layer.patch 2>/dev/null; then
-	git apply ../../patches/mpv_lsfg_layer.patch
-fi
-
-if ! git apply --reverse --check ../../patches/mpv_android_font_cache.patch 2>/dev/null; then
-	git apply ../../patches/mpv_android_font_cache.patch
-fi
-
-if ! git apply --reverse --check ../../patches/mpv_android_video_rect.patch 2>/dev/null; then
-	git apply ../../patches/mpv_android_video_rect.patch
-fi
-
-if ! grep -q "RA_HWDEC_MAP_RETRY" video/out/gpu/video.c; then
-	if ! git apply --reverse --check ../../patches/mpv_gpu_hwdec_retry.patch 2>/dev/null; then
-		git apply ../../patches/mpv_gpu_hwdec_retry.patch
-	fi
-fi
-
-if ! git apply --reverse --check ../../patches/mpv_android_pause_passthrough.patch 2>/dev/null; then
-	git apply ../../patches/mpv_android_pause_passthrough.patch
-fi
-
-if ! git apply --reverse --check ../../patches/mpv_aimagereader_gl_fence_check.patch 2>/dev/null; then
-	git apply ../../patches/mpv_aimagereader_gl_fence_check.patch
-fi
-
-if ! git apply --reverse --check ../../patches/mpv_android_aimagereader_black_flash.patch 2>/dev/null; then
-	git apply ../../patches/mpv_android_aimagereader_black_flash.patch
-fi
-
-if ! git apply --reverse --check ../../patches/mpv_sub_back_radius.patch 2>/dev/null; then
-	git apply ../../patches/mpv_sub_back_radius.patch
-fi
-
-if ! git apply --reverse --check ../../patches/mpv_gpu_hwdec_padding.patch 2>/dev/null; then
-	git apply ../../patches/mpv_gpu_hwdec_padding.patch
-fi
-
-if ! git apply --reverse --check ../../patches/mpv_android_timer_fallback.patch 2>/dev/null; then
-	git apply ../../patches/mpv_android_timer_fallback.patch
-fi
-
-if ! git apply --reverse --check ../../patches/mpv_hrseek_framedrop_margin.patch 2>/dev/null; then
-	git apply ../../patches/mpv_hrseek_framedrop_margin.patch
-fi
+# Omniphony spatial-audio decoder, ported from the upstream mpv-omniphony
+# v0.8.0 orender series to this fork (single combined patch; the font_cache
+# and crossfade patches on this branch are regenerated against the combined
+# tree). liborender is dlopen-loaded at runtime, so no build-time link is
+# needed; the engine/bridges ship in the AAR (scripts/orender.sh).
+# 注：mpv_android_fdsan_fork / mpv_android_video_rect / mpv_android_timer_fallback /
+# mpv_aimagereader_gl_fence_check 均已被 FongMi/mpv 原生吸收，不再重复应用。
+bash "$DIR/include/apply-mpv-patches.sh" \
+	../../patches/mpv_omniphony_port.patch \
+	../../patches/mpv_video_shaders.patch \
+	../../patches/mpv_lsfg_layer.patch \
+	../../patches/mpv_android_font_cache.patch \
+	../../patches/mpv_gpu_hwdec_retry.patch \
+	../../patches/mpv_android_pause_passthrough.patch \
+	../../patches/mpv_sub_back_radius.patch \
+	../../patches/mpv_gpu_hwdec_padding.patch \
+	../../patches/mpv_precise_scrubbing.patch \
+	../../patches/mpv_audio_skip_silence.patch \
+	../../patches/mpv_audio_crossfade.patch \
+	../../patches/mpv-speed-audio-history-fongmi.patch \
+	../../patches/mpv-speed-queue-trim-fongmi.patch
 
 unset CC CXX # meson wants these unset
 
@@ -139,6 +107,7 @@ meson setup "$build" --cross-file "$prefix_dir"/crossfile.txt \
 	-Djavascript=enabled \
 	-Dlibmpv=true -Dcplayer=false \
 	-Dlibbluray=enabled \
+	-Dorender=enabled \
 	-Dvulkan=enabled \
 	-Dmanpage-build=disabled
 

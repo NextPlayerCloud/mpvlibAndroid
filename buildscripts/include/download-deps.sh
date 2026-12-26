@@ -86,15 +86,26 @@ if [ ! -d mbedtls ]; then
 fi
 
 # dav1d
+if [ "$IN_CI" -eq 1 ]; then
+	: "${DAV1D_GIT_COMMIT:?DAV1D_GIT_COMMIT must be set in CI}"
+fi
 if [ ! -d dav1d ]; then
 	if [ "$IN_CI" -eq 1 ]; then
-		: "${DAV1D_GIT_COMMIT:?DAV1D_GIT_COMMIT must be set in CI}"
 		clone_ci_commit \
 			"${DAV1D_GIT_URL:-https://github.com/videolan/dav1d}" \
 			"$DAV1D_GIT_COMMIT" dav1d
 	else
 		git clone --branch "$v_ci_dav1d" \
 			"${DAV1D_GIT_URL:-https://github.com/videolan/dav1d}" dav1d
+	fi
+fi
+
+if [ "$IN_CI" -eq 1 ]; then
+	if [ ! -e dav1d/.git ] ||
+		! actual_commit=$(git -C dav1d rev-parse --verify 'HEAD^{commit}') ||
+		[[ "$actual_commit" != "$DAV1D_GIT_COMMIT" ]]; then
+		echo "dav1d source revision does not match DAV1D_GIT_COMMIT." >&2
+		exit 1
 	fi
 fi
 
@@ -321,6 +332,7 @@ if [ "$IN_CI" -eq 1 ]; then
 fi
 for libass_patch in ../patches/libass-font-size-em.patch \
 	../patches/libass-line-height.patch \
+	../patches/libass-ttml-region.patch \
 	../patches/libass-font-file.patch \
 	../patches/libass-background-radius.patch \
 	../patches/libass-hangul-jamo.patch; do
@@ -393,6 +405,20 @@ if [ ! -d curl ]; then
 	mkdir curl
 	$WGET https://curl.se/download/curl-$v_curl.tar.gz -O - | \
 		tar -xz -C curl --strip-components=1
+fi
+
+# Omniphony engine (orender_ffi) + harletty decoder bridges. The bridge crates
+# path-depend on bridge_api from a sibling checkout literally named Omniphony,
+# so the engine clone (deps/orender, the buildall target name) gets that alias.
+[ ! -d orender ] && git clone --depth 1 --branch "v$v_omniphony" https://github.com/mgth/Omniphony orender
+[ ! -e Omniphony ] && ln -s orender Omniphony
+[ ! -d harletty-bridge ] && git clone --depth 1 --branch "v$v_harletty" https://github.com/harletty/harletty-bridge harletty-bridge
+
+# opus (static, for the IAMF bridge)
+if [ ! -d opus ]; then
+	mkdir opus
+	$WGET https://downloads.xiph.org/releases/opus/opus-$v_opus.tar.gz -O - | \
+		tar -xz -C opus --strip-components=1
 fi
 
 if [[ "$scope" == all ]]; then
