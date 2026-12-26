@@ -19,9 +19,15 @@ else
 	./scripts/config.py set MBEDTLS_AESNI_C
 fi
 ./scripts/config.py set MBEDTLS_PLATFORM_DEV_RANDOM '"/dev/urandom"'
+./scripts/config.py set MBEDTLS_THREADING_C
+./scripts/config.py set MBEDTLS_THREADING_PTHREAD
 
-make -j$cores no_test
-make DESTDIR="$prefix_dir" install
+# Android 32 位 ARM（armv7l）静态库链接进 libmpv.so / libavformat.so 时必须启用 -fPIC，
+# 否则 ld.lld 会报 R_ARM_REL32 重定位错误；通过环境变量传入以保留 Makefile 内部的 CFLAGS += 路径
+export CFLAGS="${CFLAGS:+$CFLAGS }-O2 -fPIC"
+
+make THREADING=bionic -j$cores no_test
+make THREADING=bionic DESTDIR="$prefix_dir" install
 
 # The Makefile install does not provide pkg-config metadata, but the AAR
 # version manifest reads installed artifacts for every packaged ABI.
