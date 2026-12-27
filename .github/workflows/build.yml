@@ -36,7 +36,6 @@ jobs:
           (
             cd /tmp/mpv-check
             bash "$GITHUB_WORKSPACE/buildscripts/include/apply-mpv-patches.sh" \
-              "$GITHUB_WORKSPACE/buildscripts/patches/mpv_omniphony_port.patch" \
               "$GITHUB_WORKSPACE/buildscripts/patches/mpv_video_shaders.patch" \
               "$GITHUB_WORKSPACE/buildscripts/patches/mpv_lsfg_layer.patch" \
               "$GITHUB_WORKSPACE/buildscripts/patches/mpv_android_font_cache.patch" \

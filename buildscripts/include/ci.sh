@@ -111,14 +111,11 @@ fetch_prefix() {
 }
 
 validate_base_prefix() {
-	local arch library
+	local arch
 	for arch in "${ci_build_arches[@]}"; do
 		[[ -s "prefix/$arch/lib/libffmpeg.so" &&
 		   -s "prefix/$arch/lib/libshaderc.a" &&
 		   -s "prefix/$arch/lib/liblcms2.a" ]] || return 1
-		for library in liborender.so libharletty_{dolby,dts,iamf}_bridge.so; do
-			[[ -s "prefix/$arch/lib/$library" ]] || return 1
-		done
 	done
 }
 
@@ -241,7 +238,7 @@ export WGET="wget --progress=bar:force"
 
 if [[ "$1" == export || "$1" == install ]]; then
 	MPV_GIT_COMMIT=$(resolve_mpv_commit \
-		"${MPV_GIT_COMMIT:-}" "$MPV_GIT_URL" "$MPV_GIT_REF")
+		"${MPV_GIT_COMMIT:-$v_ci_mpv}" "$MPV_GIT_URL" "$MPV_GIT_REF")
 	FFMPEG_GIT_COMMIT=$(resolve_ci_commit \
 		"${FFMPEG_GIT_COMMIT:-}" "$ffmpeg_repository" "$v_ci_ffmpeg" FFmpeg)
 	DAV1D_GIT_COMMIT=$(resolve_ci_commit \
@@ -371,14 +368,20 @@ elif [ "$1" = "install" ]; then
 	IN_CI=1 ./include/download-sdk.sh
 
 	msg "Fetching mpv"
-	if [ ! -d deps/mpv ]; then
-		git clone --depth 1 --branch "$MPV_GIT_REF" "$MPV_GIT_URL" deps/mpv
-	else
-		git -C deps/mpv fetch --depth 1 origin "$MPV_GIT_REF"
-		git -C deps/mpv reset --hard FETCH_HEAD
+	if [ ! -d deps/mpv/.git ]; then
+		git init -q deps/mpv
 	fi
+	# Keep the fetched repository URL available for the renderer SDK provenance.
+	# A fetch using only a raw URL does not create a Git remote.
+	if git -C deps/mpv remote get-url origin >/dev/null 2>&1; then
+		git -C deps/mpv remote set-url origin "$MPV_GIT_URL"
+	else
+		git -C deps/mpv remote add origin "$MPV_GIT_URL"
+	fi
+	git -C deps/mpv fetch --depth 1 origin "$MPV_GIT_COMMIT"
+	git -C deps/mpv checkout --force --detach FETCH_HEAD
 	if [[ $(git -C deps/mpv rev-parse --verify 'HEAD^{commit}') != "$MPV_GIT_COMMIT" ]]; then
-		echo "mpv source revision changed after cache resolution; retry the build." >&2
+		echo "The fetched mpv revision did not match the requested commit." >&2
 		exit 1
 	fi
 
